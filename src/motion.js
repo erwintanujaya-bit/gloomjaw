@@ -43,7 +43,7 @@ export function dustAtFeet(n) { G.rig.legs.forEach(L => spawnDust(L.plant, n)); 
 
 export function resetMotion() {
   S.pos.set(0, 0, 0); S.heading = 0; S.mode = 'idle'; S.flying = false; S.fs = 'ground'; S.ft = 0;
-  S.sprintW = 0; S.foldW = 1; S.legRun = 0; S.fp = 0; S.assistAlt = null; S.speed = 0; S.turn = 0; S.turnRaw = 0; S.alt = 0; S.vy = 0; S.tgtAlt = TUNE.cruiseAlt;
+  S.sprintW = 0; S.stillW = 1; S.foldW = 1; S.legRun = 0; S.fp = 0; S.assistAlt = null; S.speed = 0; S.turn = 0; S.turnRaw = 0; S.alt = 0; S.vy = 0; S.tgtAlt = TUNE.cruiseAlt;
   input.camYaw = 0;
   S.gyInit = false; S.roll = 0; S.pitch = 0; S.crouch = 0; S.bob = 0; S.glide = 0; S.flaps = 0;
   act.fire = -1; act.roar = -1;
@@ -89,6 +89,7 @@ export function move(dt) {
     : pull > 0.5 ? { gait: 'idle', amount: 0 } : stickToGait(input.mag, input.sprint);
   S.sprintW += ((input.sprint ? 1 : 0) - S.sprintW) * k(dt, 3);
   S.foldW += ((S.fs === 'ground' || S.fs === 'touch' ? 1 : 0) - S.foldW) * k(dt, 3);   // wings tuck in while on the ground
+  S.stillW += ((S.fs === 'ground' && S.speed < 0.25 ? 1 : 0) - S.stillW) * k(dt, 2.5);     // standing still
   let want = (input.mag > 0.12 && gait.gait !== 'idle') ? Math.atan2(wx, wz) : null;
 
   S.mode = fly ? 'fly' : gait.gait;
@@ -279,13 +280,15 @@ export function animateRig(fk, rk, dt) {
   // wings: power downstroke, wrist folds on the upstroke, still while gliding
   const v = wingCurve(S.wp), fold = (S.wp >= 0.4 ? Math.sin(Math.PI * (S.wp - 0.4) / 0.6) : 0) * S.amp;
   const W = G.dragon ? G.dragon.wing : { offset: 0, scale: 1, fold: 0 };
-  const tip = 0.04 * Math.sin(t * 2.3) * (S.glide > 0 ? 1 : 0.3), a = W.offset + W.fold * (riderOn() ? W.riderFold ?? 1 : 1) * S.foldW + S.base + S.amp * v * W.scale;
+  // a dragon with wing.idleLift stretches its wings out wide while it stands still (and gives them a slow breathing sway)
+  const spread = W.idleLift === undefined ? 0 : S.stillW;
+  const tip = 0.04 * Math.sin(t * 2.3) * (S.glide > 0 ? 1 : 0.3), a = W.offset + W.fold * (riderOn() ? W.riderFold ?? 1 : 1) * S.foldW * (1 - spread) + (W.idleLift || 0) * spread + S.base + S.amp * v * W.scale;
   [[r.wr, 1, r.frF], [r.wl, -1, r.flF]].forEach(([w, s, fingers], j) => {
     // on the ground the wings can also swing back (foldSweep), bend at the elbow and wrist (foldElbow/foldWrist)
-    const fw = S.foldW * (riderOn() ? W.riderFold ?? 1 : 1);
+    const fw = S.foldW * (riderOn() ? W.riderFold ?? 1 : 1) * (1 - spread);
     pose(w[0], 0, s * (S.sweep * 0.5 + (W.foldSweep || 0) * fw), s * a);
-    pose(w[1], 0, s * (W.foldElbowY || 0) * fw, s * (S.amp * 0.18 * v + (W.foldElbow || 0) * fw));
-    pose(w[2], 0, s * (0.32 * fold - S.sweep * 0.3), s * (-0.5 * fold + (W.foldWrist || 0) * fw + tip * (j ? -1 : 1) + 0.12 * S.amp * Math.sin(2 * Math.PI * S.wp - 0.9)));
+    pose(w[1], 0, s * (W.foldElbowY || 0) * fw, s * (S.amp * 0.18 * v + (W.foldElbow || 0) * fw + (W.idleElbow || 0) * spread));
+    pose(w[2], 0, s * (0.32 * fold - S.sweep * 0.3), s * (-0.5 * fold + (W.foldWrist || 0) * fw + (W.idleWrist || 0) * spread + tip * (j ? -1 : 1) + 0.12 * S.amp * Math.sin(2 * Math.PI * S.wp - 0.9)));
     // finger twitch: each finger lags a little behind the wing, curls hard on the downstroke,
     // and just flexes gently while gliding (staggered per finger and per joint)
     const airW = inAir ? 1 : 0.25;

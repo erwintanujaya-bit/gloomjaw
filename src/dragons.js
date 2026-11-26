@@ -69,7 +69,9 @@ export const DRAGONS = {
     size: 7,
     voice: 1.5,                                    // a high, sharp cold screech
     breath: { colors: [0xffffff, 0x9fe4ff, 0x2f7fd8], star: [0xffffff, 0xbfeeff], light: 0x6ccfff },
-    wing: { offset: -0.5, scale: 1, fold: 0, foldSweep: 0.75, foldWrist: 0.3, riderFold: 0.5 },   // wings rest raised, like Emberclaw's
+    // wings rest raised, like Emberclaw's. Standing still they stretch out wide: idleLift raises them, idleElbow and idleWrist
+    // straighten the joints (walking sweeps them back again, flying flaps as usual)
+    wing: { offset: -0.5, scale: 1, fold: 0, foldSweep: 0.75, foldWrist: 0.3, riderFold: 0.5, idleLift: 0.45, idleElbow: 0.5, idleWrist: 0.5 },
     rider: { forward: -0.9, scale: 1 },
     tune: {},
     bones: {

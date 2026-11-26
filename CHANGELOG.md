@@ -1,5 +1,9 @@
 # Changelog
 
+## Frostwing's idle wings
+- Standing still, Frostwing now stretches its wings wide to both sides; walking sweeps them back along the body as before.
+  New per-dragon wing settings in `dragons.js`: `idleLift`, `idleElbow`, `idleWrist`.
+
 ## Third dragon: Frostwing + Frost Peaks
 - **Frostwing** (ice dragon, from Asher's Meshy model): white-blue ice breath, a high sharp roar, gentle crystal glow,
   `public/models/frostwing.glb` (5.4 MB, was 17.7 MB; `tools/repack_glb.py in.glb out.glb ice`). Its tail rests curled to one side,

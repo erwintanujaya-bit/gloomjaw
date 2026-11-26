@@ -19,6 +19,7 @@ export const S = {
   fs: 'ground',          // ground > crouch > climb > cruise > land > touch;  jump: ground > jwind > hop > touch
   assistAlt: null,       // ring challenge: height (above the ground) the dragon should glide to, or null for none
   legRun: 0, fp: 0,      // flying legs: how much they are running (0..1), and where they are in the stride
+  stillW: 1,             // 0..1, standing still on the ground (see wing.idleLift in dragons.js)
   foldW: 1,             // 0..1, wings tucked in on the ground (see wing.fold in dragons.js)
   sprintW: 0,          // 0..1, eased sprint amount (speed boost in the air)
   ft: 0, heading: 0, pos: new V(), speed: 0, turn: 0, turnRaw: 0,
