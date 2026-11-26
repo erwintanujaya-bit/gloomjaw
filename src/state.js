@@ -8,6 +8,7 @@ export const G = {
   model: null, inner: null, rig: null, glowMat: null,
   scene: null, camera: null,
   dragon: null,                    // the chosen dragon's entry from dragons.js
+  template: null,                  // an untouched copy of the dragon model, used to hatch babies (eggs.js)
   t: 0,
   heightAt: () => 0,               // replaced by world.js
 };
@@ -17,6 +18,7 @@ export const S = {
   mode: 'idle',          // idle | walk | run | fly   (what we are doing now)
   flying: false,         // player wants to be in the air (Fly button)
   fs: 'ground',          // ground > crouch > climb > cruise > land > touch;  jump: ground > jwind > hop > touch
+  camBack: 0,            // 0 = normal; otherwise the camera stays at least this far back (while choosing a game)
   assistAlt: null,       // ring challenge: height (above the ground) the dragon should glide to, or null for none
   legRun: 0, fp: 0,      // flying legs: how much they are running (0..1), and where they are in the stride
   stillW: 1,             // 0..1, standing still on the ground (see wing.idleLift in dragons.js)

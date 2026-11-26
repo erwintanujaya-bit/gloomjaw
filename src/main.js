@@ -12,7 +12,10 @@ import { buildWorld, updateWorld, getFireLight } from './world.js';
 import { updateCamera, setTitleCamera, resetCamera, CAM } from './camera.js';
 import { initControls } from './controls.js';
 import { unlockAudio, sfxFire, sfxRoar, setVoice, sfxRing, sfxGo, sfxEnd } from './audio.js';
-import { initRings, updateRings, resetRings, hideRings, game as ringGame, nextRing, ringCount } from './rings.js';
+import { game as ringGame, nextRing, ringCount } from './rings.js';
+import { games, initGames, updateGames, resetGames, hideGames, playAgain, portalList } from './games.js';
+import { eggInfo } from './eggs.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import * as ui from './ui.js';
 
 const canvas = document.getElementById('c');
@@ -59,7 +62,7 @@ const updateInput = initControls({
   ride: () => { if (phase === 'playing' && !paused) { const on = !riderOn(); setRider(on); ui.setRiderButton(on); } },
   fire: () => { if (phase === 'playing' && !paused && act.fire < 0) { act.fire = 0; sfxFire(); } },
   roar: () => { if (phase === 'playing' && !paused && act.roar < 0) { act.roar = 0; sfxRoar(); } },
-  pause: () => { if (ringGame.state !== 'over') setPaused(!paused); },     // the score screen has its own button
+  pause: () => { if (!ui.resultOpen()) setPaused(!paused); },     // the score screen has its own buttons
 });
 
 ui.loadSettings();
@@ -69,21 +72,23 @@ ui.initMenus({
     phase = 'playing'; paused = false;
     setTitleCamera(false); resetCamera();
     ui.showTitle(false); ui.showHud(true); ui.setFlying(false);
-    ui.showScore(true); ui.showResult(false); resetRings();          // a fresh ring trail ahead of the dragon
-    const tip = ui.maybeRingHint();
-    setTimeout(ui.maybeSoundHint, tip ? 6300 : 0);
+    ui.showResult(false); resetGames();                              // the entry rings, one per game, ahead of the dragon
+    ui.toast('Go through a ring to pick a game!', 5000);
+    setTimeout(ui.maybeSoundHint, 5300);
   },
   resume: () => setPaused(false),
   change: () => {                   // back to the title screen to pick a dragon
     if (phase !== 'playing') return;
-    paused = false; ui.showPause(false); ui.showHud(false); ui.showResult(false); ui.showScore(false); hideRings();
+    paused = false; ui.showPause(false); ui.showHud(false); ui.showResult(false); hideGames(); ui.setGameHud('lobby');
     resetMotion(); resetCamera(); setTitleCamera(true);
     phase = 'title'; ui.showTitle(true);
   },
   restart: () => {
-    resetMotion(); resetCamera(); ui.setFlying(false); setPaused(false); resetRings();
+    resetMotion(); resetCamera(); ui.setFlying(false); setPaused(false); resetGames();
   },
-  again: () => { ui.showResult(false); paused = false; resetRings(); },        // Play again after the score screen
+  again: () => { ui.showResult(false); paused = false; playAgain(); },          // Play again after a score screen
+  lobby: () => { ui.showResult(false); paused = false; resetGames(true); },     // Back to rings (the babies come too)
+  quit: () => { setPaused(false); resetGames(); },                              // Quit game, from the pause menu
 });
 
 /* ---------- load the world and Gloomjaw ---------- */
@@ -92,12 +97,25 @@ let worldId = DRAGONS[firstDragon].world;
 const theme = buildWorld(scene, worldId);
 initEffects();
 setAmbience(theme);
-initRings(scene, {                  // the 60 second ring challenge (rings.js)
-  start: () => { ui.rememberRing(); sfxGo(); ui.toast('Go! 60 seconds!', 1800); },
-  score: n => { ui.setScore(n); if (n > 0) sfxRing(n); },
-  time: t => ui.setTimer(t, ringGame.state === 'free'),
+initGames(scene, {                  // the entry rings and the games behind them (games.js)
+  mode: m => ui.setGameHud(m),
+  soon: () => ui.toast('Monster Blast is coming soon! \u{1F47E}', 3000),
   arrow: (deg, show) => ui.setGuide(deg, show),
-  end: n => { sfxEnd(); paused = true; ui.setGuide(0, false); ui.showResult(true, n); },
+  race: {                           // the 60 second ring challenge (rings.js)
+    start: () => { sfxGo(); ui.toast('Go! 60 seconds!', 1800); },
+    score: n => { ui.setScore(n); if (n > 0) sfxRing(n); },
+    time: t => ui.setTimer(t, ringGame.state === 'free'),
+    end: n => { sfxEnd(); paused = true; ui.setGuide(0, false); ui.showRaceResult(n); },
+  },
+  eggs: {                           // Egg Rescue (eggs.js)
+    start: () => { sfxGo(); ui.toast('Find 5 eggs! Follow the beams of light', 4000); },
+    eggs: (home, total, carried) => ui.setEggs(home, total, carried),
+    time: t => ui.setClock(t),
+    pick: n => { sfxRing(n * 2); ui.toast(n >= 3 ? 'Claws full! Take them to the nest \u{1F3E0}' : 'Got an egg! \u{1F95A}', 2000); },
+    full: () => ui.toast('Claws full! Take them to the nest \u{1F3E0}', 2500),
+    hatch: () => { sfxGo(); ui.toast('A baby dragon hatched! \u{1F423}', 1500); },
+    end: t => { sfxGo(); paused = true; ui.setGuide(0, false); ui.showEggResult(t); },
+  },
 });
 const fireLight = getFireLight();
 ui.showFps(showFps);
@@ -144,6 +162,7 @@ function loadDragon(id, first = false) {
     model.add(inner);
     model.scale.setScalar(cfg.size / Math.max(size.x, size.y, size.z));     // longest side = cfg.size world units
     const rider = G.model ? riderOn() : ui.savedRider();
+    hideGames();                                    // baby dragons share the old model, so they go first
     detachRider();                                  // the knight moves to the new dragon, so he must not be thrown away with the old one
     if (G.model) disposeModel(G.model);
     scene.add(model);
@@ -151,6 +170,7 @@ function loadDragon(id, first = false) {
     G.model = model; G.inner = inner; G.dragon = cfg;
     model.updateMatrixWorld(true);
     G.rig = setupRig(cfg.bones);
+    G.template = cloneSkinned(inner);               // an untouched copy (before the knight sits down) for baby dragons
     applyTune(cfg.tune); setBreath(cfg.breath); setVoice(cfg.voice);
     fireLight.color.set(cfg.breath.light);
     initRider(rider, cfg.rider); ui.setRiderButton(rider, false);
@@ -159,7 +179,7 @@ function loadDragon(id, first = false) {
     setTitleCamera(true);
     currentId = id; ui.setPicked(id); ui.saveDragon(id);
     phase = 'title';
-    hideRings(); ui.showScore(false);
+    hideGames(); ui.setGameHud('lobby');
     ui.showTitle(true); ui.showHud(false);
     ui.hideLoading();
     busy = false;
@@ -206,7 +226,7 @@ function update(dt) {
   if (act.roar >= 0) { act.roar += dt; if (act.roar > ROAR_DUR) act.roar = -1; }
   const fk = env(act.fire, FIRE_DUR, 0.3, 0.4), rk = env(act.roar, ROAR_DUR, 0.25, 0.5);
   move(dt);
-  if (phase === 'playing') updateRings(dt);
+  if (phase === 'playing') updateGames(dt);
   animateRig(fk, rk, dt);
   updateRider(dt);
   updateCamera(dt);
@@ -222,7 +242,7 @@ frame();
 // dev-only test handle: __gj.sim(seconds) fast-forwards the game in 1/60 s steps
 if (import.meta.env.DEV) {
   window.__gj = {
-    G, S, act, input, renderer, loadDragon, RIDER, CAM, ringGame, nextRing, ringCount,
+    G, S, act, input, renderer, loadDragon, RIDER, CAM, ringGame, nextRing, ringCount, games, portalList, eggInfo,
     sim(sec) { if (phase === 'title') { ui.showTitle(false); ui.showHud(true); } phase = 'playing'; paused = false; for (let i = 0; i < sec * 60; i++) update(1 / 60); },
   };
 }

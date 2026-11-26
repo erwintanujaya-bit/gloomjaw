@@ -1,5 +1,15 @@
 # Changelog
 
+## Egg Rescue + a ring to pick each game
+- **Entry rings** (`src/games.js`): after Play, three rings with name signs float ahead: **Ring Race**, **Egg Rescue** and a grey
+  **Coming soon** (Monster Blast). Walk or fly through one to start it. The camera sits further back while choosing.
+- The ring race now starts at its entry ring (which counts as ring one). "Play again" puts one ring ahead as before.
+- **Egg Rescue** (`src/eggs.js`, tune `EGGS`): a nest appears, 5 eggs hide 80-250 units away under beams of light, an arrow points to
+  the nearest. Carry up to 3, bring them home, and each hatches into a baby dragon (a small copy of yours) that flies beside you.
+  No countdown; the quickest time is saved as the best.
+- Score screen has **Play again** and **Back to rings** (babies stay with you); the pause menu has **Quit game**.
+- A new game needs: one entry in `PORTALS`, a start function and its update in `updateGames()`.
+
 ## Frostwing's idle wings
 - Standing still, Frostwing now stretches its wings wide to both sides; walking sweeps them back along the body as before.
   New per-dragon wing settings in `dragons.js`: `idleLift`, `idleElbow`, `idleWrist`.

@@ -5,7 +5,8 @@ import { G, S, input } from './state.js';
 const TUNE_MIN = 2.4;                 // never ask the dragon to fly lower than this above the ground
 
 /*
- * RING CHALLENGE: at the start there is ONE fire ring ahead of the dragon, and no arrow. Fly through it and the race
+ * RING CHALLENGE: you start it by going through the fire entry ring (games.js); that ring counts as the first one.
+ * (After "Play again" there is ONE fire ring ahead and no arrow, and flying through it starts the race.) Then the race
  * begins: the 60 second clock starts, a winding trail of rings appears, and an arrow points at the next one. Every ring you
  * pass is +1 and a new ring appears at the far end of the trail. When time is up main.js shows the score.
  * states: 'free' (looking for the first ring) > 'run' > 'over'
@@ -127,6 +128,16 @@ export function resetRings() {
   hooks.score && hooks.score(0); hooks.time && hooks.time(RING.time);
 }
 export function hideRings() { if (!ready) return; clearRings(); game.state = 'free'; S.assistAlt = null; if (embers) embers.visible = false; }
+
+/** the race starts right now, from the entry ring the dragon just went through (it counts as ring number one) */
+export function beginRace(pos, n) {
+  if (!ready) return;
+  clearRings(); embers.visible = true;
+  game.state = 'run'; game.score = 1; game.time = RING.time;
+  tail.pos.set(pos.x, 0, pos.z); tail.hdg = Math.atan2(n.x, n.z); tail.streak = 2; tail.off = 9; tail.y = pos.y;
+  while (rings.length < RING.ahead) addRing();
+  hooks.start && hooks.start(); hooks.score && hooks.score(1); hooks.time && hooks.time(RING.time);
+}
 
 function collect(ring) {
   rings.splice(rings.indexOf(ring), 1);

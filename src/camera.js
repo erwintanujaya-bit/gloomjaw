@@ -4,6 +4,7 @@ import { G, S, act, input } from './state.js';
 /* CAM: tune the chase camera here */
 export const CAM = {
   distClose: 6, distFar: 24,                 // how far behind (world units): very close when slow, pulls right back at top speed
+  lookUp: 4.5,                                // while choosing a game, aim this much higher so the entry rings and signs show
   speedFar: 45,                              // the speed at which the camera is fully pulled back
   fovClose: 48, fovFar: 62,                  // field of view: widens with speed
   pitchGround: 0.3, pitchFly: 0.2,           // how high above (radians)
@@ -39,7 +40,7 @@ function roarShake(tr) {
 const _tgt = new V(), _right = new V(), _up = new V(0, 1, 0);
 export function updateCamera(dt) {
   const camera = G.camera, t = G.t;
-  const want = _tgt.set(S.pos.x, S.gy + S.alt + CAM.lookHeight, S.pos.z);
+  const want = _tgt.set(S.pos.x, S.gy + S.alt + CAM.lookHeight + (S.camBack ? CAM.lookUp : 0), S.pos.z);
   if (!cam.init) { cam.target.copy(want); cam.yaw = S.heading + Math.PI; cam.init = true; }
   cam.target.lerp(want, k(dt, CAM.follow + 0.3 * S.speed));      // follows tighter the faster you go
 
@@ -57,7 +58,7 @@ export function updateCamera(dt) {
     }
     // the faster you go, the further the camera pulls back and the wider the view (0 = standing still, 1 = flat out)
     const sN = smoothstep(0, CAM.speedFar, S.speed);
-    cam.dist += (lerp(CAM.distClose, CAM.distFar, sN) - cam.dist) * k(dt, 2);
+    cam.dist += (Math.max(S.camBack, lerp(CAM.distClose, CAM.distFar, sN)) - cam.dist) * k(dt, 2);
     const fovT = lerp(CAM.fovClose, CAM.fovFar, sN);
     if (Math.abs(camera.fov - fovT) > 0.03) { camera.fov += (fovT - camera.fov) * k(dt, 3); camera.updateProjectionMatrix(); }
   }
