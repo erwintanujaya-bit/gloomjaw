@@ -143,3 +143,22 @@ export function sfxEnd() {
   const t0 = a.currentTime;
   [784, 659, 523, 392].forEach((f, i) => chime(a, t0 + i * 0.14, f, 0.5, 0.2, 'triangle'));
 }
+
+/* ---------- scenery sounds ---------- */
+function sweep(freqFrom, freqTo, dur, vol, type = 'sine', delay = 0) {
+  const a = audio(); if (!a) return;
+  const t0 = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(freqFrom, t0); o.frequency.exponentialRampToValueAtTime(freqTo, t0 + dur);
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+}
+/** a little animal squeak (pitch: higher = smaller) */
+export function sfxSqueak(pitch = 1) { sweep(700 * pitch, 1300 * pitch, 0.13, 0.12, 'triangle'); sweep(900 * pitch, 600 * pitch, 0.12, 0.09, 'triangle', 0.14); }
+/** a creature puffing into sparkles */
+export function sfxPoof() { burst(1800, 0.2, 0.3); sweep(1200, 2400, 0.25, 0.08); }
+/** a firework */
+export function sfxBoom() { burst(320, 0.5, 0.6); sweep(1600, 900, 0.35, 0.05, 'triangle', 0.08); }
+/** water breaking loose */
+export function sfxRush() { burst(1500, 0.5, 3.5); burst(500, 0.4, 5); }
+/** the snowman's hops */
+export function sfxBoing() { [0, 0.8, 1.6].forEach(d => sweep(160, 520, 0.4, 0.22, 'sine', d)); }

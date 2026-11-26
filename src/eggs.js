@@ -4,6 +4,7 @@ import { V, k, canvasTex, smoothstep } from './util.js';
 import { G, S, input } from './state.js';
 import { mk, pose } from './rig.js';
 import { signSprite } from './signs.js';
+import { placesNear } from './places.js';
 
 /*
  * EGG RESCUE: five eggs are hidden around the world, each under a tall beam of light. Walk or fly close to pick one up
@@ -96,7 +97,12 @@ export function startEggs(at) {
   for (let i = 0; i < EGGS.total; i++) {
     const a = turn + (i + (Math.random() - 0.5) * 0.6) * 6.283 / EGGS.total;      // spread all round, so no two sit together
     const d = i === 0 ? EGGS.near : EGGS.near + Math.random() * (EGGS.far - EGGS.near);   // one is always fairly close
-    eggs.push(buildEgg(nx + Math.sin(a) * d, nz + Math.cos(a) * d, color));
+    let x = nx + Math.sin(a) * d, z = nz + Math.cos(a) * d;
+    for (const m of placesNear(G.dragon.world, x, z)) {              // never inside a landmark: slide it just outside
+      const dx = x - m.x, dz = z - m.z, md = Math.hypot(dx, dz) || 1;
+      if (md < m.r + 4) { x = m.x + dx / md * (m.r + 4); z = m.z + dz / md * (m.r + 4); }
+    }
+    eggs.push(buildEgg(x, z, color));
   }
   state = 'play'; clock = 0; hatchT = 0; doneT = 0; warned = false;
   hooks.start && hooks.start();

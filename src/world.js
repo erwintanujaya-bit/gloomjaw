@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { V, smoothstep, lerp, canvasTex, clamp } from './util.js';
 import { G, S } from './state.js';
+import { placesNear } from './places.js';
 
 /*
  * Biomes. A biome is a THEME (colours, how many props, which props). The world has no edge:
@@ -110,7 +111,8 @@ function baseHeight(x, z) {
 }
 
 /* pools: each 64x64 square has one chance of a pool (never close to the start) */
-const poolCache = new Map();
+const poolCache = new Map(), flatCache = new Map();
+let themeId = 'void';
 function poolOf(pcx, pcz) {
   const key = pcx * 100003 + pcz;
   let p = poolCache.get(key);
@@ -118,7 +120,7 @@ function poolOf(pcx, pcz) {
   p = null;
   if (rnd(pcx, pcz, 1) < WORLD_TUNE.poolChance) {
     const x = (pcx + 0.15 + 0.7 * rnd(pcx, pcz, 2)) * CHUNK, z = (pcz + 0.15 + 0.7 * rnd(pcx, pcz, 3)) * CHUNK;
-    if (Math.hypot(x, z) > 34) p = { x, z, r: WORLD_TUNE.poolR + rnd(pcx, pcz, 4) * WORLD_TUNE.poolRSpan, level: baseHeight(x, z) - WORLD_TUNE.poolDepth };
+    if (Math.hypot(x, z) > 34 && !placesNear(themeId, x, z).some(m => Math.hypot(m.x - x, m.z - z) < m.r + 22)) p = { x, z, r: WORLD_TUNE.poolR + rnd(pcx, pcz, 4) * WORLD_TUNE.poolRSpan, level: baseHeight(x, z) - WORLD_TUNE.poolDepth };
   }
   poolCache.set(key, p);
   return p;
@@ -127,7 +129,14 @@ function poolOf(pcx, pcz) {
 function poolsNear(x, z) {
   const pcx = Math.floor(x / CHUNK), pcz = Math.floor(z / CHUNK), out = [];
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const p = poolOf(pcx + i, pcz + j); if (p) out.push(p); }
+  for (const p of placesNear(themeId, x, z)) out.push(flatOf(p));
   return out;
+}
+/** landmarks stand on flat ground: the same flattening as a pool, but with no pool drawn and no colour (flat: true) */
+function flatOf(p) {
+  let f = flatCache.get(p.key);
+  if (!f) { f = { x: p.x, z: p.z, r: p.r, level: baseHeight(p.x, p.z), flat: true }; flatCache.set(p.key, f); }
+  return f;
 }
 function stamped(x, z, plist) {
   let h = baseHeight(x, z);
@@ -179,7 +188,7 @@ function buildChunk(cx, cz) {
     nor[o] = nx / nl; nor[o + 1] = 2 * STEP / nl; nor[o + 2] = nz / nl;
     const n = fbm(x / 9 + 3, z / 9 + 5);
     _tmp.copy(_c1).lerp(_c2, clamp(n * 1.3 + y * 0.04, 0, 1)).lerp(_c3, clamp((n - 0.55) * 2.2, 0, 0.7));
-    for (const p of plist) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r * 2) _tmp.lerp(_pc, (1 - d / (p.r * 2)) * poolMix); }
+    for (const p of plist) { if (p.flat) continue; const d = Math.hypot(x - p.x, z - p.z); if (d < p.r * 2) _tmp.lerp(_pc, (1 - d / (p.r * 2)) * poolMix); }
     if (vein) {                                       // glowing cracks: thin bright lines where a second noise crosses its middle
       const ridge = 1 - Math.abs(2 * fbm(x / 11 + 21, z / 11 - 13) - 1);
       _tmp.lerp(_vein, smoothstep(0.915, 0.985, ridge) * 0.9 * smoothstep(12, 30, Math.hypot(x, z)));
@@ -317,7 +326,8 @@ function layProps(px, pz) {
   for (let j = Math.floor((ccz - REACH) * CELL / CHUNK) - 1; j <= Math.floor((ccz + REACH) * CELL / CHUNK) + 1; j++)
     for (let i = Math.floor((ccx - REACH) * CELL / CHUNK) - 1; i <= Math.floor((ccx + REACH) * CELL / CHUNK) + 1; i++) { const p = poolOf(i, j); if (p) near.add(p); }
   const pools = [...near];
-  const ok = (x, z) => Math.hypot(x, z) > 14 && !pools.some(p => Math.hypot(p.x - x, p.z - z) < p.r * 1.5);
+  const marks = placesNear(themeId, px, pz, 1);                     // nothing grows on a landmark
+  const ok = (x, z) => Math.hypot(x, z) > 14 && !pools.some(p => Math.hypot(p.x - x, p.z - z) < p.r * 1.5) && !marks.some(p => Math.hypot(p.x - x, p.z - z) < p.r * 1.25);
   const dens = T.dens;
   for (let cz = ccz - REACH; cz <= ccz + REACH; cz++) for (let cx = ccx - REACH; cx <= ccx + REACH; cx++) {
     if ((cx - ccx) ** 2 + (cz - ccz) ** 2 > REACH * REACH) continue;        // round, not square: the fog hides the edge
@@ -450,7 +460,7 @@ function disposeWorld() {
     });
   }
   if (groundMat) groundMat.dispose();
-  built = []; pulses = []; mats = {}; poolDiscs = []; poolCache.clear(); P = null;
+  built = []; pulses = []; mats = {}; poolDiscs = []; poolCache.clear(); flatCache.clear(); P = null;
 }
 
 /** build (or rebuild) a biome. Called once at start and again when the chosen dragon lives somewhere else. */
@@ -458,6 +468,7 @@ export function buildWorld(sc, id = 'void') {
   scene = sc;
   if (built.length || chunks.size) disposeWorld();
   T = THEMES[id] || THEMES.void;
+  themeId = THEMES[id] ? id : 'void';
   Object.assign(WORLD_TUNE, WORLD_BASE, T.tune);
   WORLD_TUNE.fogColor = T.fog;
   scene.background = new THREE.Color(T.fog);

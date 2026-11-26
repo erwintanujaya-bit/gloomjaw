@@ -4,6 +4,7 @@ import { G, S } from './state.js';
 import { initRings, updateRings, resetRings, beginRace, hideRings } from './rings.js';
 import { initEggs, startEggs, updateEggs, hideEggs, updateBabies } from './eggs.js';
 import { signSprite } from './signs.js';
+import { placesNear } from './places.js';
 
 /*
  * GAMES: which mini game is running, and the entry rings that pick one.
@@ -62,7 +63,13 @@ export function initGames(scene, h) {
 
 /** put the entry rings side by side ahead of the dragon */
 function layPortals() {
-  const fx = Math.sin(S.heading), fz = Math.cos(S.heading);
+  // straight ahead if there is room; otherwise turn the row until no ring stands inside a landmark
+  const clear = h => portals.every((p, i) => {
+    const side = (i - (portals.length - 1) / 2) * PORTAL.gap, x = S.pos.x + Math.sin(h) * PORTAL.distance - Math.cos(h) * side, z = S.pos.z + Math.cos(h) * PORTAL.distance + Math.sin(h) * side;
+    return !placesNear(G.dragon.world, x, z).some(m => Math.hypot(m.x - x, m.z - z) < m.r + PORTAL.radius);
+  });
+  const turn = [0, 0.6, -0.6, 1.2, -1.2, 2.2, -2.2, Math.PI].find(a => clear(S.heading + a)) || 0;
+  const fx = Math.sin(S.heading + turn), fz = Math.cos(S.heading + turn);
   portals.forEach((p, i) => {
     const side = (i - (portals.length - 1) / 2) * PORTAL.gap;           // negative = the dragon's left
     const x = S.pos.x + fx * PORTAL.distance - fz * side, z = S.pos.z + fz * PORTAL.distance + fx * side;   // (-fz, fx) is the dragon's right

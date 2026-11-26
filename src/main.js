@@ -15,6 +15,8 @@ import { unlockAudio, sfxFire, sfxRoar, setVoice, sfxRing, sfxGo, sfxEnd } from 
 import { game as ringGame, nextRing, ringCount } from './rings.js';
 import { games, initGames, updateGames, resetGames, hideGames, playAgain, portalList } from './games.js';
 import { eggInfo } from './eggs.js';
+import { updateLandmarks, landmarkInfo } from './landmarks.js';
+import { updateCreatures, creatureInfo } from './creatures.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import * as ui from './ui.js';
 
@@ -227,6 +229,7 @@ function update(dt) {
   const fk = env(act.fire, FIRE_DUR, 0.3, 0.4), rk = env(act.roar, ROAR_DUR, 0.25, 0.5);
   move(dt);
   if (phase === 'playing') updateGames(dt);
+  updateLandmarks(dt); updateCreatures(dt);
   animateRig(fk, rk, dt);
   updateRider(dt);
   updateCamera(dt);
@@ -242,7 +245,7 @@ frame();
 // dev-only test handle: __gj.sim(seconds) fast-forwards the game in 1/60 s steps
 if (import.meta.env.DEV) {
   window.__gj = {
-    G, S, act, input, renderer, loadDragon, RIDER, CAM, ringGame, nextRing, ringCount, games, portalList, eggInfo,
+    G, S, act, input, renderer, loadDragon, RIDER, CAM, ringGame, nextRing, ringCount, games, portalList, eggInfo, landmarkInfo, creatureInfo,
     sim(sec) { if (phase === 'title') { ui.showTitle(false); ui.showHud(true); } phase = 'playing'; paused = false; for (let i = 0; i < sec * 60; i++) update(1 / 60); },
   };
 }

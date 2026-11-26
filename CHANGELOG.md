@@ -1,5 +1,15 @@
 # Changelog
 
+## Frost Peaks: landmarks and living creatures
+- **Landmarks** (`src/landmarks.js`, places in `src/places.js`): an ice castle, a frozen waterfall and a giant snowman take turns,
+  about one per 165 units, with the first castle in view at the start. Roar nearby: windows light up and fireworks burst; the
+  waterfall breaks loose and pours; the snowman hops, waves and flips its hat. The ground is flattened under them, and trees,
+  pools, eggs and entry rings keep clear. They show through the fog from further away.
+- **Creatures** (`src/creatures.js`): penguins and snow foxes wander. Come close: penguins belly-slide away, foxes dash off and look
+  back. Roar: they jump and spin. Breath: they puff into sparkles and return later.
+- All built from simple shapes in code (`src/shapes.js`), so no new downloads. Only Frost Peaks has them so far: add a world to
+  `KINDS` (places.js) and `LIVES` (creatures.js) with its builders.
+
 ## Egg Rescue + a ring to pick each game
 - **Entry rings** (`src/games.js`): after Play, three rings with name signs float ahead: **Ring Race**, **Egg Rescue** and a grey
   **Coming soon** (Monster Blast). Walk or fly through one to start it. The camera sits further back while choosing.
