@@ -1,5 +1,13 @@
 # Changelog
 
+## Third dragon: Frostwing + Frost Peaks
+- **Frostwing** (ice dragon, from Asher's Meshy model): white-blue ice breath, a high sharp roar, gentle crystal glow,
+  `public/models/frostwing.glb` (5.4 MB, was 17.7 MB; `tools/repack_glb.py in.glb out.glb ice`). Its tail rests curled to one side,
+  so `straightTail` in `dragons.js` uncurls it.
+- **Frost Peaks** world: snowy hills at twilight, blue ice spikes, frosted trees, frozen lakes, northern lights and falling snow.
+- Fixed (all dragons): at the new higher speeds the breath was left behind the dragon. It now carries the dragon's speed.
+- Fixed: switching dragons leaked graphics memory (3 textures per switch). The count now stays level.
+
 ## Banking limit + a course with real highs and lows
 - **Body roll capped at 45 degrees both ways** (`maxBank` in `TUNE`). The old limit only applied to one direction, so turning the other
   way at speed rolled the dragon up to about 90 degrees.

@@ -25,6 +25,21 @@ export function pose(e, ax, ay, az) {
   if (az) q.multiply(_q.setFromAxisAngle(e.z, az));
 }
 
+/** some models rest with the tail curled to one side: swing each tail bone round so the next one lies straight back */
+function straightenTail(by, names) {
+  const a = new V(), b = new V(), q = new THREE.Quaternion();
+  for (let i = 0; i < names.length - 1; i++) {
+    const bone = by[names[i]], next = by[names[i + 1]];
+    if (!bone || !next) continue;
+    G.inner.updateMatrixWorld(true);
+    G.inner.worldToLocal(bone.getWorldPosition(a)); G.inner.worldToLocal(next.getWorldPosition(b));
+    const turn = Math.atan2(b.x - a.x, -(b.z - a.z));       // 0 when the next bone is straight behind (-Z)
+    const up = new V(0, 1, 0).applyQuaternion(G.inner.getWorldQuaternion(q)).applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
+    bone.quaternion.multiply(q.setFromAxisAngle(up, turn));
+  }
+  G.inner.updateMatrixWorld(true);
+}
+
 /** build the rig from a dragon's `bones` map (see dragons.js) */
 export function setupRig(B) {
   const inner = G.inner;
@@ -34,6 +49,7 @@ export function setupRig(B) {
   const missing = [];
   const one = n => { if (!n) return null; const e = mk(by, n); if (!e) missing.push(n); return e; };
   const chain = names => names.map(one);
+  if (B.straightTail) straightenTail(by, B.tail);          // before the rest pose is recorded below
   const r = {
     spine: one(B.spine), chest: one(B.chest),
     neck: one(B.neck), head: one(B.head),

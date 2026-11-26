@@ -118,6 +118,8 @@ function emit(n) {
     p.star = star; p.alive = true; p.age = 0;
     p.life = star ? 0.9 + Math.random() * 0.7 : 0.7 + Math.random() * 0.45;
     p.p.copy(_p);
+    // the breath keeps the dragon's own speed on top of its own, so it stays in front even at full boost
+    (p.c || (p.c = new V())).set(Math.sin(S.heading) * S.speed, S.flying ? S.vy : 0, Math.cos(S.heading) * S.speed);
     const sp = star ? 2.4 : 1.5;
     p.v.copy(_d).multiplyScalar(8 + Math.random() * 3.5);
     p.v.x += (Math.random() - 0.5) * sp; p.v.y += (Math.random() - 0.5) * sp * 0.7 + 0.2; p.v.z += (Math.random() - 0.5) * sp;
@@ -143,7 +145,7 @@ function updateFire(dt) {
       p.age += dt;
       const u = p.age / p.life;
       if (u >= 1) { sys.kill(p); continue; }
-      p.p.addScaledVector(p.v, dt);
+      p.p.addScaledVector(p.v, dt).addScaledVector(p.c, dt);
       p.v.multiplyScalar(p.star ? 0.975 : 0.968);
       p.v.y += (p.star ? 0.3 : 0.8) * dt;
       const floor = h(p.p.x, p.p.z) + 0.15;
@@ -185,7 +187,8 @@ function updateDust(dt) {
 }
 
 /* ---------- floating purple void motes ---------- */
-const MOTES = 140;
+const MOTES = 320, FLOATING = 140;           // all of them fall as snow; only some float as sparks/embers
+let snow = false;
 const moteData = [];
 function initMotes() {
   const geo = new THREE.BufferGeometry();
@@ -201,7 +204,8 @@ function initMotes() {
 function updateMotes(dt, cx, cz) {
   const pos = motes.geometry.attributes.position.array;
   moteData.forEach((u, i) => {
-    u.y += u.sp * dt; if (u.y > 9) u.y = 0;
+    if (snow) { u.y -= (0.8 + u.sp * 1.6) * dt; if (u.y < 0) u.y += 12; u.a += Math.sin(G.t + i) * 0.002; }     // snow drifts down
+    else { u.y += u.sp * dt; if (u.y > 9) u.y = 0; }                                                         // sparks and embers float up
     u.a += dt * 0.05;
     const x = cx + Math.cos(u.a) * u.r, z = cz + Math.sin(u.a) * u.r;
     pos[i * 3] = x; pos[i * 3 + 1] = G.heightAt(x, z) + u.y + 0.4; pos[i * 3 + 2] = z;
@@ -211,7 +215,12 @@ function updateMotes(dt, cx, cz) {
 }
 
 /** colours of the floating motes (void sparks / lava embers) and of the dust puffs */
-export function setAmbience(a) { motes.material.color.set(a.motes); DUST_COL.set(a.dust); }
+export function setAmbience(a) {
+  motes.material.color.set(a.motes); DUST_COL.set(a.dust);
+  snow = !!a.snow;
+  motes.material.size = snow ? 0.24 : 0.34;
+  motes.geometry.setDrawRange(0, snow ? MOTES : FLOATING);
+}
 
 export function initEffects() {
   glowFire = new Particles(360, glowTex, true);

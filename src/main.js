@@ -107,6 +107,7 @@ function disposeModel(model) {
   scene.remove(model);
   model.traverse(o => {
     if (!o.isMesh) return;
+    if (o.isSkinnedMesh) o.skeleton.dispose();      // the skeleton keeps its own texture on the GPU
     o.geometry.dispose();
     const m = o.material;
     if (m) { for (const key of ['map', 'normalMap', 'emissiveMap', 'metalnessMap', 'roughnessMap']) if (m[key]) m[key].dispose(); m.dispose(); }

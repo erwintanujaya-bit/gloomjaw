@@ -61,6 +61,33 @@ export const DRAGONS = {
       ],
     },
   },
+
+  frostwing: {
+    name: 'Frostwing', tag: 'Ice dragon',
+    model: 'models/frostwing.glb',
+    world: 'frost',
+    size: 7,
+    voice: 1.5,                                    // a high, sharp cold screech
+    breath: { colors: [0xffffff, 0x9fe4ff, 0x2f7fd8], star: [0xffffff, 0xbfeeff], light: 0x6ccfff },
+    wing: { offset: -0.5, scale: 1, fold: 0, foldSweep: 0.75, foldWrist: 0.3, riderFold: 0.5 },   // wings rest raised, like Emberclaw's
+    rider: { forward: -0.9, scale: 1 },
+    tune: {},
+    bones: {
+      spine: 'Bone_003', chest: 'Bone_002', neck: 'Bone_029', head: 'Bone_027',
+      jaw: null, skull: null, mouth: 'Bone_025',   // no jaw bone: the head bows into the breath instead
+      shoulders: [],
+      wr: ['Bone_046', 'Bone_045', 'Bone_044'], wl: ['Bone_049', 'Bone_048', 'Bone_047'],
+      frF: [['Bone_051', 'Bone_050'], ['Bone_053', 'Bone_052']], flF: [['Bone_055', 'Bone_054'], ['Bone_057', 'Bone_056']],
+      tail: ['Bone_024', 'Bone_023', 'Bone_022', 'Bone_021', 'Bone_020', 'Bone_019', 'Bone_018', 'Bone_017'],
+      straightTail: true,                          // the model rests with its tail curled to one side: uncurl it
+      legs: [
+        { hip: 'Bone_035', knee: 'Bone_034', ankle: 'Bone_033', toe: 'Bone_032', front: 1, side: 1, walk: 0.75, run: 0.5 },
+        { hip: 'Bone_041', knee: 'Bone_040', ankle: 'Bone_039', toe: 'Bone_038', front: 1, side: -1, walk: 0.25, run: 0.6 },
+        { hip: 'Bone_010', knee: 'Bone_009', ankle: 'Bone_006', toe: 'Bone_005', front: 0, side: 1, walk: 0.5, run: 0.1 },
+        { hip: 'Bone_016', knee: 'Bone_015', ankle: 'Bone_012', toe: 'Bone_011', front: 0, side: -1, walk: 0, run: 0 },
+      ],
+    },
+  },
 };
 
 export const DRAGON_IDS = Object.keys(DRAGONS);

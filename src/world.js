@@ -54,9 +54,27 @@ const THEMES = {
     lights: { hemiSky: 0xff9a62, hemiGround: 0x2c0a04, hemi: 0.38, sun: 0xffc890, sunI: 1.25, rim: 0xff4a14, rimI: 1.3 },
     pool: { stops: [[0, 'rgba(255,240,150,1)'], [0.45, 'rgba(255,130,25,.97)'], [0.85, 'rgba(210,50,0,.6)'], [1, 'rgba(120,10,0,0)']] },
     props: 'volcano', dens: { spike: 0.5, tree: 0.18, rock: 0.33 },
+    spike: { color: 0x140a08, emissive: 0xc82a05, glow: 0.4 },
     rock: 0x2a1a16, rockGlow: 0.22,
     trunk: 0x140c0a, bulb: { color: 0x4a1608, emissive: 0xff6a10 },
     motes: 0xff8a2a, dust: 0x6b5048,
+  },
+
+  /* Frostwing's home: snowy hills at twilight, blue ice spikes, frosted trees, frozen lakes, an aurora and falling snow */
+  frost: {
+    name: 'Frost Peaks',
+    tune: { hillHeight: 19, hillScale: 52, fogNear: 30, fogFar: 125, poolChance: 0.75, poolR: 7, poolRSpan: 7, poolDepth: 0.5 },
+    fog: 0x35598a,
+    sky: { top: 0x030a1e, mid: 0x12305c, aurora: 0x38ffc0 },
+    stars: { color: 0xe8f6ff, opacity: 0.9 },
+    terrain: { c1: 0x5f7da8, c2: 0x9db8d8, c3: 0xe2eefc, pool: 0x3f7fb8, poolMix: 0.8, vein: 0 },
+    lights: { hemiSky: 0xbfdcff, hemiGround: 0x27406a, hemi: 0.45, sun: 0xeaf4ff, sunI: 0.95, rim: 0x62d8ff, rimI: 1.1 },
+    pool: { solid: true, stops: [[0, 'rgba(215,250,255,.95)'], [0.55, 'rgba(120,205,245,.92)'], [0.85, 'rgba(70,150,215,.75)'], [1, 'rgba(60,120,190,0)']] },
+    props: 'ice', dens: { spike: 0.36, tree: 0.2, rock: 0.26 },
+    spike: { color: 0xbfeaff, emissive: 0x3fb4ff, glow: 0.35 },
+    rock: 0xcfe0f2, rockGlow: 0,
+    trunk: 0x41566f, bulb: { color: 0xdff4ff, emissive: 0x8fdcff },
+    motes: 0xffffff, dust: 0xeef6ff, snow: true,
   },
 };
 export const WORLD_IDS = Object.keys(THEMES);
@@ -273,9 +291,9 @@ function buildPropMeshes() {
   for (let v = 0; v < 3; v++) { const m = new THREE.InstancedMesh(makeTree(5 + v * 17), [mats.trunk, mats.bulb], CAP.tree); P.trees.push(m); }
   mats.rock = new THREE.MeshStandardMaterial({ color: T.rock, roughness: 1, flatShading: true, emissive: 0xff3a08, emissiveIntensity: T.rockGlow });
   P.rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mats.rock, CAP.rock);
-  if (T.props === 'volcano') {
-    mats.spike = new THREE.MeshStandardMaterial({ color: 0x140a08, emissive: 0xc82a05, emissiveIntensity: 0.4, roughness: 0.55, flatShading: true });
-    pulse(mats.spike, 0.4, 0.15, 1.4);
+  if (T.spike) {                                    // lava: obsidian spikes; frost: ice crystals
+    mats.spike = new THREE.MeshStandardMaterial({ color: T.spike.color, emissive: T.spike.emissive, emissiveIntensity: T.spike.glow, roughness: 0.4, flatShading: true });
+    pulse(mats.spike, T.spike.glow, 0.15, 1.4);
     P.spikes = new THREE.InstancedMesh(new THREE.ConeGeometry(0.5, 1, 5).translate(0, 0.5, 0), mats.spike, CAP.spike);
   } else {
     mats.stem = new THREE.MeshStandardMaterial({ color: 0x2c2140, roughness: 0.9 });
@@ -357,7 +375,8 @@ function buildPoolDiscs() {
   poolDiscs = [];
   const geo = new THREE.CircleGeometry(1, 28);
   for (let i = 0; i < 16; i++) {
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    // glowing pools and lava add their light to the ground; frozen lakes cover it
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: T.pool.solid ? THREE.NormalBlending : THREE.AdditiveBlending }));
     m.rotation.x = -Math.PI / 2; m.visible = false;
     add(m); poolDiscs.push(m);
   }
@@ -374,10 +393,15 @@ function layPools(pools, px, pz) {
 function buildSky() {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(T.sky.top) }, mid: { value: new THREE.Color(T.sky.mid) }, hor: { value: new THREE.Color(T.fog) } },
+    uniforms: { top: { value: new THREE.Color(T.sky.top) }, mid: { value: new THREE.Color(T.sky.mid) }, hor: { value: new THREE.Color(T.fog) },
+      aur: { value: new THREE.Color(T.sky.aurora || 0x000000) }, time: { value: 0 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 hor; varying vec3 vP;
+    fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 hor; uniform vec3 aur; uniform float time; varying vec3 vP;
       void main(){ float h = normalize(vP).y; vec3 c = mix(hor, mid, smoothstep(0.0, 0.25, h)); c = mix(c, top, smoothstep(0.2, 0.9, h));
+        // northern lights: slow wavy curtains low in the sky (black = none)
+        float az = atan(vP.x, vP.z), band = smoothstep(0.05, 0.22, h) * (1.0 - smoothstep(0.28, 0.6, h));
+        float wave = 0.5 + 0.5 * sin(az * 5.0 + 1.6 * sin(az * 3.0 + time * 0.12) + h * 16.0 + time * 0.2);
+        c += aur * band * wave * wave * wave * 0.55;
         gl_FragColor = vec4(c, 1.0); }`,
   });
   sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12), mat);
@@ -419,6 +443,7 @@ function disposeWorld() {
     scene.remove(o);
     o.traverse(c => {
       if (c.isInstancedMesh) c.dispose();
+      if (c.isLight && c.shadow) c.shadow.dispose();     // the sun's shadow picture
       if (c.geometry) c.geometry.dispose();
       const ms = c.material ? [].concat(c.material) : [];
       ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
@@ -469,7 +494,7 @@ export function updateWorld(dt, camPos) {
   if (Math.hypot(px - lpx, pz - lpz) >= LAY_STEP) layProps(px, pz);
   sun.position.set(px + 6, S.gy + 14, pz + 7);
   sun.target.position.set(px, S.gy, pz);
-  sky.position.copy(camPos);
+  sky.position.copy(camPos); sky.material.uniforms.time.value = t;
   for (const p of pulses) p.mat.emissiveIntensity = p.base + p.amp * Math.sin(t * p.speed + p.phase);
-  poolDiscs.forEach((m, i) => { m.material.opacity = 0.75 + 0.2 * Math.sin(t * 1.1 + i * 1.7); });
+  poolDiscs.forEach((m, i) => { m.material.opacity = T.pool.solid ? 0.96 : 0.75 + 0.2 * Math.sin(t * 1.1 + i * 1.7); });
 }

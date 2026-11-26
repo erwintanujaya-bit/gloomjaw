@@ -17,6 +17,7 @@ new={ti(pbr['baseColorTexture']):jpg(base,86),ti(mat['normalTexture']):jpg(img(t
 a=np.asarray(base.resize((S,S),Image.LANCZOS)).astype(np.float32)/255
 r,g,bb=a[...,0],a[...,1],a[...,2];mx=a.max(-1);mn=a.min(-1);sat=(mx-mn)/(mx+1e-5)
 if GLOW=='orange': mask=np.clip((sat-0.5)/0.25,0,1)*np.clip((mx-0.5)/0.25,0,1)*(r>g*1.25)
+elif GLOW=='ice': mask=np.clip((sat-0.42)/0.12,0,1)*np.clip((mx-0.74)/0.14,0,1)*(bb>r*1.4)*0.6   # only the brightest crystal blue, and gently
 else: mask=np.clip((sat-0.45)/0.25,0,1)*np.clip((mx-0.38)/0.25,0,1)*(bb>g*1.2)
 em=(a*mask[...,None]*1.15).clip(0,1)
 print('glow coverage %.1f%%'%(100*(mask>0.3).mean()))
